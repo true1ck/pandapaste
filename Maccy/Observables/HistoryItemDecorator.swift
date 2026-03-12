@@ -1,8 +1,10 @@
 import AppKit.NSWorkspace
 import Defaults
 import Foundation
+import ImageIO
 import Observation
 import Sauce
+import Vision
 
 @Observable
 class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
@@ -42,8 +44,10 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   var hasImage: Bool { item.image != nil }
 
   var previewImageGenerationTask: Task<(), Error>?
+  var recognizedTextGenerationTask: Task<(), Error>?
   var thumbnailImageGenerationTask: Task<(), Error>?
   var previewImage: NSImage?
+  var recognizedText: String?
   var thumbnailImage: NSImage?
   var applicationImage: ApplicationImage
 
@@ -105,6 +109,25 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   }
 
   @MainActor
+  func ensureRecognizedText() {
+    guard item.imageData != nil else {
+      return
+    }
+    guard recognizedText == nil else {
+      return
+    }
+    guard recognizedTextGenerationTask == nil else {
+      return
+    }
+    recognizedTextGenerationTask = Task { [weak self] in
+      await self?.generateRecognizedText()
+      await MainActor.run {
+        self?.recognizedTextGenerationTask = nil
+      }
+    }
+  }
+
+  @MainActor
   func asyncGetPreviewImage() async -> NSImage? {
     if let image = previewImage {
       return image
@@ -115,13 +138,25 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   }
 
   @MainActor
+  func asyncGetRecognizedText() async -> String? {
+    if let recognizedText {
+      return recognizedText
+    }
+    ensureRecognizedText()
+    _ = await recognizedTextGenerationTask?.result
+    return recognizedText
+  }
+
+  @MainActor
   func cleanupImages() {
     thumbnailImageGenerationTask?.cancel()
     previewImageGenerationTask?.cancel()
+    recognizedTextGenerationTask?.cancel()
     thumbnailImage?.recache()
     previewImage?.recache()
     thumbnailImage = nil
     previewImage = nil
+    recognizedText = nil
   }
 
   @MainActor
@@ -138,6 +173,45 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
       return
     }
     previewImage = image.resized(to: HistoryItemDecorator.previewImageSize)
+  }
+
+  @MainActor
+  private func generateRecognizedText() async {
+    guard let imageData = item.imageData else {
+      return
+    }
+
+    recognizedText = await Task.detached(priority: .utility) {
+      Self.recognizeText(in: imageData)
+    }.value
+  }
+
+  private static func recognizeText(in imageData: Data) -> String? {
+    guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
+          let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+      return nil
+    }
+
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.usesLanguageCorrection = true
+
+    do {
+      try VNImageRequestHandler(cgImage: cgImage).perform([request])
+    } catch {
+      return nil
+    }
+
+    guard let observations = request.results else {
+      return nil
+    }
+
+    let text = observations
+      .compactMap { $0.topCandidates(1).first?.string }
+      .joined(separator: "\n")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+
+    return text.isEmpty ? nil : text
   }
 
   @MainActor

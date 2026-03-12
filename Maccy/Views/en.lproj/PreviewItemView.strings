@@ -6,3 +6,7 @@
 "UnpinKey" = "Press {pinKey} to unpin.";
 "DeleteKey" = "Press {deleteKey} to delete.";
 "PreviewKey" = "Press {previewKey} to toggle preview.";
+"ExtractedText" = "Extracted text";
+"CopyExtractedText" = "Copy";
+"NoExtractedText" = "No text was found in this image.";
+"ExtractingText" = "Extracting text from image...";

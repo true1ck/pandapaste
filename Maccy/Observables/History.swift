@@ -305,6 +305,22 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
     let modifierFlags = currentModifierFlags()
 
     if modifierFlags.isEmpty {
+      if Defaults[.pasteByDefault] {
+        switch Accessibility.resolveAutoPastePermission() {
+        case .granted:
+          break
+        case .disabledAutoPaste:
+          AppState.shared.popup.close()
+          Clipboard.shared.copy(item.item, removeFormatting: Defaults[.removeFormattingByDefault])
+          Task {
+            searchQuery = ""
+          }
+          return
+        case .cancelled:
+          return
+        }
+      }
+
       AppState.shared.popup.close()
       Clipboard.shared.copy(item.item, removeFormatting: Defaults[.removeFormattingByDefault])
       if Defaults[.pasteByDefault] {
