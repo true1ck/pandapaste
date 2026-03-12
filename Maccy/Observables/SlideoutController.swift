@@ -147,7 +147,9 @@ class SlideoutController {
   func togglePreview(trigger: SlideoutToggleTrigger = .manual) {
     if !state.isOpen {
       let navigator = AppState.shared.navigator
-      guard navigator.leadHistoryItem != nil || navigator.pasteStackSelected else { return }
+      let slideoutContentMode = AppState.shared.slideoutContentMode
+      let canOpenWithoutSelection = slideoutContentMode == .favorites || slideoutContentMode == .historyInsights
+      guard canOpenWithoutSelection || navigator.leadHistoryItem != nil || navigator.pasteStackSelected else { return }
     }
 
     if trigger == .manual {

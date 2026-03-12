@@ -8,6 +8,119 @@ import Sauce
 import Settings
 import SwiftData
 
+struct HistoryInsights {
+  struct Clip: Identifiable, Equatable {
+    let item: HistoryItemDecorator
+    let title: String
+    let detail: String
+
+    var id: UUID { item.id }
+  }
+
+  struct Streak: Equatable {
+    let currentDays: Int
+    let longestDays: Int
+    let activeDays: Int
+  }
+
+  let mostUsed: [Clip]
+  let repeatedCopies: [Clip]
+  let streak: Streak
+
+  static let empty = HistoryInsights(
+    mostUsed: [],
+    repeatedCopies: [],
+    streak: .init(currentDays: 0, longestDays: 0, activeDays: 0)
+  )
+}
+
+enum HistoryInsightsBuilder {
+  private static let calendar = Calendar.current
+
+  static func build(from items: [HistoryItemDecorator]) -> HistoryInsights {
+    guard !items.isEmpty else {
+      return .empty
+    }
+
+    let rankedByCopies = items
+      .sorted {
+        if $0.item.numberOfCopies == $1.item.numberOfCopies {
+          return $0.item.lastCopiedAt > $1.item.lastCopiedAt
+        }
+        return $0.item.numberOfCopies > $1.item.numberOfCopies
+      }
+
+    let mostUsed = rankedByCopies
+      .prefix(3)
+      .map { clip(from: $0, detail: copyDetail(for: $0.item.numberOfCopies)) }
+
+    let repeatedCopies = rankedByCopies
+      .filter { $0.item.numberOfCopies > 1 }
+      .prefix(3)
+      .map { clip(from: $0, detail: repeatedDetail(for: $0.item.numberOfCopies)) }
+
+    return HistoryInsights(
+      mostUsed: mostUsed,
+      repeatedCopies: repeatedCopies,
+      streak: streak(from: items)
+    )
+  }
+
+  private static func streak(from items: [HistoryItemDecorator]) -> HistoryInsights.Streak {
+    let daySet = Set(items.map { calendar.startOfDay(for: $0.item.lastCopiedAt) })
+    let sortedDays = daySet.sorted()
+    guard let latestDay = sortedDays.last else {
+      return .init(currentDays: 0, longestDays: 0, activeDays: 0)
+    }
+
+    var currentDays = 1
+    var cursor = latestDay
+    while let previous = calendar.date(byAdding: .day, value: -1, to: cursor),
+          daySet.contains(previous) {
+      currentDays += 1
+      cursor = previous
+    }
+
+    var longestDays = 1
+    var running = 1
+    for index in 1..<sortedDays.count {
+      let previous = sortedDays[index - 1]
+      let current = sortedDays[index]
+      if calendar.dateComponents([.day], from: previous, to: current).day == 1 {
+        running += 1
+      } else {
+        longestDays = max(longestDays, running)
+        running = 1
+      }
+    }
+    longestDays = max(longestDays, running)
+
+    return .init(currentDays: currentDays, longestDays: longestDays, activeDays: sortedDays.count)
+  }
+
+  private static func clip(from item: HistoryItemDecorator, detail: String) -> HistoryInsights.Clip {
+    HistoryInsights.Clip(item: item, title: title(for: item), detail: detail)
+  }
+
+  private static func title(for item: HistoryItemDecorator) -> String {
+    item.displayTitle
+  }
+
+  private static func copyDetail(for copies: Int) -> String {
+    String.localizedStringWithFormat(
+      NSLocalizedString("history_insights_copy_count", comment: ""),
+      copies
+    )
+  }
+
+  private static func repeatedDetail(for copies: Int) -> String {
+    String.localizedStringWithFormat(
+      NSLocalizedString("history_insights_repeated_count", comment: ""),
+      copies
+    )
+  }
+}
+
 @Observable
 class History: ItemsContainer { // swiftlint:disable:this type_body_length
   static let shared = History()
@@ -18,6 +131,12 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
   var pinnedItems: [HistoryItemDecorator] { items.filter(\.isPinned) }
   var unpinnedItems: [HistoryItemDecorator] { items.filter(\.isUnpinned) }
+  var favoriteItems: [HistoryItemDecorator] {
+    all
+      .filter(\.isFavorite)
+      .sorted { $0.item.lastCopiedAt > $1.item.lastCopiedAt }
+  }
+  var insights: HistoryInsights { HistoryInsightsBuilder.build(from: all) }
 
   var searchQuery: String = "" {
     didSet {

@@ -59,18 +59,28 @@ class Footer: ItemsContainer {
         }
       },
       FooterItem(
+        title: "favorites",
+        keepsSlideoutOpen: true
+      ) {
+        Task { @MainActor in
+          AppState.shared.showFavorites()
+        }
+      },
+      FooterItem(
+        title: "history_insights",
+        keepsSlideoutOpen: true
+      ) {
+        Task { @MainActor in
+          AppState.shared.showHistoryInsights()
+        }
+      },
+      FooterItem(
         title: "preferences",
         shortcuts: [KeyShortcut(key: .comma)]
       ) {
         Task { @MainActor in
           AppState.shared.openPreferences()
         }
-      },
-      FooterItem(
-        title: "about",
-        help: "about_tooltip"
-      ) {
-        AppState.shared.openAbout()
       },
       FooterItem(
         title: "quit",

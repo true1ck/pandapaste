@@ -82,6 +82,15 @@ struct ToolbarView: View {
       && appState.navigator.selection.items.contains { !$0.isPinned }
   }
 
+  private var shouldUnfavorite: Bool {
+    return appState.navigator.selection.items.allSatisfy { $0.isFavorite }
+  }
+
+  private var favoriteActionDisabled: Bool {
+    return appState.navigator.selection.items.contains { $0.isFavorite }
+      && appState.navigator.selection.items.contains { !$0.isFavorite }
+  }
+
   var body: some View {
     HStack {
       if !appState.navigator.selection.isEmpty {
@@ -105,6 +114,16 @@ struct ToolbarView: View {
           replacementKey: "pinKey"
         )
         .disabled(pinActionDisabled)
+
+        ToolbarButton {
+          withAnimation {
+            appState.toggleFavorite()
+          }
+        } label: {
+          Image(systemName: shouldUnfavorite ? "star.slash" : "star")
+        }
+        .help(Text(shouldUnfavorite ? "UnfavoriteKey" : "FavoriteKey", tableName: "PreviewItemView"))
+        .disabled(favoriteActionDisabled)
 
         ToolbarButton {
           appState.deleteSelection()

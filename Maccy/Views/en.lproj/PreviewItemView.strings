@@ -4,6 +4,8 @@
 "NumberOfCopies" = "Number of copies:";
 "PinKey" = "Press {pinKey} to pin.";
 "UnpinKey" = "Press {pinKey} to unpin.";
+"FavoriteKey" = "Add to favorites.";
+"UnfavoriteKey" = "Remove from favorites.";
 "DeleteKey" = "Press {deleteKey} to delete.";
 "PreviewKey" = "Press {previewKey} to toggle preview.";
 "ExtractedText" = "Extracted text";

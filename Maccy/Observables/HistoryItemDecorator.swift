@@ -96,9 +96,38 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
   }
+  var displayTitle: String {
+    let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !trimmedTitle.isEmpty {
+      return trimmedTitle
+    }
+
+    if let recognizedText {
+      let trimmedRecognizedText = recognizedText.trimmingCharacters(in: .whitespacesAndNewlines)
+      if !trimmedRecognizedText.isEmpty {
+        return trimmedRecognizedText.shortened(to: 140)
+      }
+    }
+
+    if let fileURL = item.fileURLs.first {
+      return fileURL.lastPathComponent
+    }
+
+    let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !trimmedText.isEmpty {
+      return trimmedText.shortened(to: 140)
+    }
+
+    if let application {
+      return application
+    }
+
+    return NSLocalizedString("history_insights_empty_clip", comment: "")
+  }
 
   var isPinned: Bool { item.pin != nil }
   var isUnpinned: Bool { item.pin == nil }
+  var isFavorite: Bool { item.favorite }
 
   func hash(into hasher: inout Hasher) {
     // We need to hash title and attributedTitle, so SwiftUI knows it needs to update the view if they chage
@@ -305,6 +334,11 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
       let pin = HistoryItem.randomAvailablePin
       item.pin = pin
     }
+  }
+
+  @MainActor
+  func toggleFavorite() {
+    item.favorite.toggle()
   }
 
   private func synchronizeItemPin() {

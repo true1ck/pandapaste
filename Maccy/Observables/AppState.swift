@@ -4,6 +4,12 @@ import Foundation
 import Settings
 import SwiftUI
 
+enum SlideoutContentMode {
+  case automatic
+  case favorites
+  case historyInsights
+}
+
 @Observable
 class AppState: Sendable {
   static let shared = AppState(history: History.shared, footer: Footer())
@@ -16,6 +22,7 @@ class AppState: Sendable {
   var footer: Footer
   var navigator: NavigationManager
   var preview: SlideoutController
+  var slideoutContentMode: SlideoutContentMode = .automatic
 
   var searchVisible: Bool {
     if !Defaults[.showSearch] { return false }
@@ -83,6 +90,15 @@ class AppState: Sendable {
   }
 
   @MainActor
+  func toggleFavorite() {
+    withTransaction(Transaction()) {
+      navigator.selection.forEach { _, item in
+        item.toggleFavorite()
+      }
+    }
+  }
+
+  @MainActor
   func removePasteStack() {
     history.interruptPasteStack()
     navigator.highlightFirst()
@@ -103,6 +119,28 @@ class AppState: Sendable {
 
   func openAbout() {
     about.openAbout(nil)
+  }
+
+  @MainActor
+  func showHistoryInsights() {
+    slideoutContentMode = .historyInsights
+    preview.cancelAutoOpen()
+    if !preview.state.isOpen {
+      preview.togglePreview()
+    }
+  }
+
+  @MainActor
+  func showFavorites() {
+    slideoutContentMode = .favorites
+    preview.cancelAutoOpen()
+    if !preview.state.isOpen {
+      preview.togglePreview()
+    }
+  }
+
+  func resetSlideoutContentMode() {
+    slideoutContentMode = .automatic
   }
 
   @MainActor

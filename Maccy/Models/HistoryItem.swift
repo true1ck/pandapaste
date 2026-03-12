@@ -59,6 +59,7 @@ class HistoryItem {
   ]
 
   var application: String?
+  var favorite: Bool = false
   var firstCopiedAt: Date = Date.now
   var lastCopiedAt: Date = Date.now
   var numberOfCopies: Int = 1

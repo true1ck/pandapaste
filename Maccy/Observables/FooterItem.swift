@@ -23,6 +23,7 @@ class FooterItem: Equatable, Identifiable, HasVisibility {
   var showConfirmation: Bool = false
   var suppressConfirmation: Binding<Bool>?
   var isVisible: Bool = true
+  var keepsSlideoutOpen: Bool = false
   var action: () -> Void
 
   init(
@@ -31,6 +32,7 @@ class FooterItem: Equatable, Identifiable, HasVisibility {
     help: LocalizedStringKey? = nil,
     confirmation: Confirmation? = nil,
     suppressConfirmation: Binding<Bool>? = nil,
+    keepsSlideoutOpen: Bool = false,
     action: @escaping () -> Void
   ) {
     self.title = title
@@ -38,6 +40,7 @@ class FooterItem: Equatable, Identifiable, HasVisibility {
     self.help = help
     self.confirmation = confirmation
     self.suppressConfirmation = suppressConfirmation
+    self.keepsSlideoutOpen = keepsSlideoutOpen
     self.action = action
   }
 }

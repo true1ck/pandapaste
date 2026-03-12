@@ -164,6 +164,7 @@ class NavigationManager { // swiftlint:disable:this type_body_length
   }
 
   private func selectInHistory(_ item: HistoryItemDecorator) {
+    AppState.shared.resetSlideoutContentMode()
     leadHistoryItem = item
     selection = .init(items: [item])
     footer.selectedItem = nil
@@ -175,6 +176,9 @@ class NavigationManager { // swiftlint:disable:this type_body_length
       selection = .init()
     }
     footer.selectedItem = item
+    if item.title != "history_insights" && item.title != "favorites" {
+      AppState.shared.resetSlideoutContentMode()
+    }
   }
 
   private func selectFromKeyboardNavigation(
