@@ -3,6 +3,8 @@ import Defaults
 import Foundation
 
 enum PopupPosition: String, CaseIterable, Identifiable, CustomStringConvertible, Defaults.Serializable {
+  private static let minimumVisibleHeightRatio: CGFloat = 0.7
+
   case cursor
   case statusItem
   case window
@@ -62,8 +64,34 @@ enum PopupPosition: String, CaseIterable, Identifiable, CustomStringConvertible,
       break
     }
 
-    var point = NSEvent.mouseLocation
-    point.y -= size.height
-    return point
+    return cursorOrigin(size: size)
+  }
+
+  private func cursorOrigin(size: NSSize) -> NSPoint {
+    let point = NSEvent.mouseLocation
+    guard let visibleFrame = NSScreen.forPopup?.visibleFrame else {
+      return NSPoint(x: point.x, y: point.y - size.height)
+    }
+
+    let spaceBelow = point.y - visibleFrame.minY
+    let spaceAbove = visibleFrame.maxY - point.y
+
+    if spaceBelow >= size.height {
+      return NSPoint(x: point.x, y: point.y - size.height)
+    }
+
+    if spaceAbove >= size.height {
+      return NSPoint(x: point.x, y: point.y)
+    }
+
+    let minimumVisibleHeight = min(size.height, visibleFrame.height) * Self.minimumVisibleHeightRatio
+
+    if spaceAbove >= spaceBelow {
+      let topAnchoredY = min(point.y, visibleFrame.maxY - minimumVisibleHeight)
+      return NSPoint(x: point.x, y: max(visibleFrame.minY, topAnchoredY))
+    } else {
+      let bottomAnchoredY = max(point.y - size.height, visibleFrame.minY - size.height + minimumVisibleHeight)
+      return NSPoint(x: point.x, y: min(bottomAnchoredY, visibleFrame.maxY - minimumVisibleHeight))
+    }
   }
 }

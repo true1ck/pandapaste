@@ -66,6 +66,19 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
   var all: [HistoryItemDecorator] = []
 
   init() {
+    Task { @MainActor in
+      for await notification in NotificationCenter.default.notifications(named: .historyItemRecognizedTextDidChange) {
+        guard let item = notification.object as? HistoryItemDecorator,
+              all.contains(item),
+              !searchQuery.isEmpty else {
+          continue
+        }
+
+        updateItems(search.search(string: searchQuery, within: all))
+        AppState.shared.popup.needsResize = true
+      }
+    }
+
     Task {
       for await _ in Defaults.updates(.pasteByDefault, initial: false) {
         updateShortcuts()
@@ -107,6 +120,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
     let results = try Storage.shared.context.fetch(descriptor)
     all = sorter.sort(results).map { HistoryItemDecorator($0) }
     items = all
+    primeSearchIndex(for: all)
 
     limitHistorySize(to: Defaults[.size])
 
@@ -193,7 +207,15 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
       AppState.shared.popup.needsResize = true
     }
 
+    primeSearchIndex(for: [itemDecorator])
     return itemDecorator
+  }
+
+  @MainActor
+  private func primeSearchIndex(for items: [HistoryItemDecorator]) {
+    for item in items where item.hasImage {
+      item.ensureRecognizedText()
+    }
   }
 
   @MainActor

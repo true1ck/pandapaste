@@ -74,7 +74,9 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
   func open(height: CGFloat, at popupPosition: PopupPosition = Defaults[.popupPosition]) {
     let size = Defaults[.windowSize]
     setContentSize(NSSize(width: min(frame.width, size.width), height: min(height, size.height)))
-    setFrameOrigin(popupPosition.origin(size: frame.size, statusBarButton: statusBarButton))
+    let origin = popupPosition.origin(size: frame.size, statusBarButton: statusBarButton)
+    let constrainedFrame = constrainToVisibleScreen(NSRect(origin: origin, size: frame.size))
+    setFrame(constrainedFrame, display: false)
     orderFrontRegardless()
     makeKey()
     isPresented = true
@@ -91,11 +93,38 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
     newSize.height = newHeight
     var newOrigin = frame.origin
     newOrigin.y += (frame.height - newSize.height)
+    let constrainedFrame = constrainToVisibleScreen(NSRect(origin: newOrigin, size: newSize))
 
     NSAnimationContext.runAnimationGroup { (context) in
       context.duration = 0.2
-      animator().setFrame(NSRect(origin: newOrigin, size: newSize), display: true)
+      animator().setFrame(constrainedFrame, display: true)
     }
+  }
+
+  func constrainToVisibleScreen(_ proposedFrame: NSRect) -> NSRect {
+    let visibleFrame = screen?.visibleFrame ?? NSScreen.forPopup?.visibleFrame
+    guard let visibleFrame else {
+      return proposedFrame
+    }
+
+    var frame = proposedFrame
+    frame.size.width = min(frame.width, visibleFrame.width)
+    frame.size.height = min(frame.height, visibleFrame.height)
+
+    if frame.minX < visibleFrame.minX {
+      frame.origin.x = visibleFrame.minX
+    }
+    if frame.maxX > visibleFrame.maxX {
+      frame.origin.x = visibleFrame.maxX - frame.width
+    }
+    if frame.minY < visibleFrame.minY {
+      frame.origin.y = visibleFrame.minY
+    }
+    if frame.maxY > visibleFrame.maxY {
+      frame.origin.y = visibleFrame.maxY - frame.height
+    }
+
+    return frame
   }
 
   func determinePreviewPlacement() {

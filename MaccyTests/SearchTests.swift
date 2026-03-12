@@ -233,6 +233,66 @@ class SearchTests: XCTestCase {
     XCTAssertEqual(search("m"), [])
   }
 
+  @MainActor
+  func testSearchMatchesOCRAndApplicationFields() {
+    Defaults[.searchMode] = Search.Mode.exact
+
+    let imageItem = imageHistoryItem()
+    let imageDecorator = HistoryItemDecorator(imageItem)
+    imageDecorator.recognizedText = "Invoice total due"
+
+    let textDecorator = HistoryItemDecorator(historyItemWithTitle("plain note"))
+    items = [imageDecorator, textDecorator]
+
+    XCTAssertEqual(search("invoice"), [
+      Search.SearchResult(score: nil, object: imageDecorator, ranges: [])
+    ])
+    XCTAssertEqual(search("chrome"), [
+      Search.SearchResult(score: nil, object: imageDecorator, ranges: [])
+    ])
+  }
+
+  @MainActor
+  func testSearchFiltersByTypeDateAndPinnedState() {
+    Defaults[.searchMode] = Search.Mode.exact
+
+    let pinnedTextItem = historyItemWithTitle("alpha note", application: "com.apple.TextEdit")
+    pinnedTextItem.pin = "b"
+    pinnedTextItem.lastCopiedAt = date("2026-03-12 10:00:00")
+
+    let imageItem = imageHistoryItem()
+    imageItem.lastCopiedAt = date("2026-03-12 11:00:00")
+
+    let fileItem = fileHistoryItem(path: "/tmp/report.pdf")
+    fileItem.lastCopiedAt = date("2026-03-11 11:00:00")
+
+    let pinnedDecorator = HistoryItemDecorator(pinnedTextItem)
+    let imageDecorator = HistoryItemDecorator(imageItem)
+    let fileDecorator = HistoryItemDecorator(fileItem)
+    items = [pinnedDecorator, imageDecorator, fileDecorator]
+
+    XCTAssertEqual(search("type:image"), [
+      Search.SearchResult(score: nil, object: imageDecorator, ranges: [])
+    ])
+    XCTAssertEqual(search("type:file"), [
+      Search.SearchResult(score: nil, object: fileDecorator, ranges: [])
+    ])
+    XCTAssertEqual(search("is:pinned"), [
+      Search.SearchResult(score: nil, object: pinnedDecorator, ranges: [])
+    ])
+    XCTAssertEqual(search("date:2026-03-12"), [
+      Search.SearchResult(score: nil, object: pinnedDecorator, ranges: []),
+      Search.SearchResult(score: nil, object: imageDecorator, ranges: [])
+    ])
+    XCTAssertEqual(search("before:2026-03-12"), [
+      Search.SearchResult(score: nil, object: fileDecorator, ranges: [])
+    ])
+    XCTAssertEqual(search("after:2026-03-11"), [
+      Search.SearchResult(score: nil, object: pinnedDecorator, ranges: []),
+      Search.SearchResult(score: nil, object: imageDecorator, ranges: [])
+    ])
+  }
+
   private func search(_ string: String) -> [Search.SearchResult] {
     return Search().search(string: string, within: items)
   }
@@ -248,6 +308,11 @@ class SearchTests: XCTestCase {
 
   @MainActor
   private func historyItemWithTitle(_ value: String?) -> HistoryItem {
+    historyItemWithTitle(value, application: "com.google.Chrome")
+  }
+
+  @MainActor
+  private func historyItemWithTitle(_ value: String?, application: String?) -> HistoryItem {
     let contents = [
       HistoryItemContent(
         type: NSPasteboard.PasteboardType.string.rawValue,
@@ -258,7 +323,50 @@ class SearchTests: XCTestCase {
     Storage.shared.context.insert(item)
     item.contents = contents
     item.title = item.generateTitle()
+    item.application = application
 
     return item
+  }
+
+  @MainActor
+  private func imageHistoryItem() -> HistoryItem {
+    let image = NSImage(named: "StatusBarMenuImage")!
+    let contents = [
+      HistoryItemContent(
+        type: NSPasteboard.PasteboardType.tiff.rawValue,
+        value: image.tiffRepresentation
+      )
+    ]
+    let item = HistoryItem()
+    Storage.shared.context.insert(item)
+    item.contents = contents
+    item.title = item.generateTitle()
+    item.application = "com.google.Chrome"
+    return item
+  }
+
+  @MainActor
+  private func fileHistoryItem(path: String) -> HistoryItem {
+    let url = URL(fileURLWithPath: path)
+    let contents = [
+      HistoryItemContent(
+        type: NSPasteboard.PasteboardType.fileURL.rawValue,
+        value: url.dataRepresentation
+      )
+    ]
+    let item = HistoryItem()
+    Storage.shared.context.insert(item)
+    item.contents = contents
+    item.title = item.generateTitle()
+    item.application = "com.apple.finder"
+    return item
+  }
+
+  private func date(_ value: String) -> Date {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = .current
+    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    return formatter.date(from: value)!
   }
 }

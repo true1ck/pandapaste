@@ -6,6 +6,10 @@ import Observation
 import Sauce
 import Vision
 
+extension Notification.Name {
+  static let historyItemRecognizedTextDidChange = Notification.Name("historyItemRecognizedTextDidChange")
+}
+
 @Observable
 class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   static func == (lhs: HistoryItemDecorator, rhs: HistoryItemDecorator) -> Bool {
@@ -53,6 +57,45 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
 
   // 10k characters seems to be more than enough on large displays
   var text: String { item.previewableText.shortened(to: 10_000) }
+  var searchDate: Date { item.lastCopiedAt }
+  var searchApplicationStrings: [String] {
+    [application, item.application]
+      .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+  }
+  var searchTypeIdentifiers: Set<String> {
+    var identifiers = Set<String>()
+
+    if item.imageData != nil {
+      identifiers.insert("image")
+    }
+    if !item.fileURLs.isEmpty {
+      identifiers.insert("file")
+    }
+    if item.text?.isEmpty == false || item.htmlData != nil || item.rtfData != nil {
+      identifiers.insert("text")
+    }
+    if item.htmlData != nil {
+      identifiers.insert("html")
+    }
+    if item.rtfData != nil {
+      identifiers.insert("rtf")
+    }
+
+    return identifiers
+  }
+  var searchableStrings: [String] {
+    var values = [title, text]
+    values.append(contentsOf: searchApplicationStrings)
+
+    if let recognizedText {
+      values.append(recognizedText)
+    }
+
+    return values
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+  }
 
   var isPinned: Bool { item.pin != nil }
   var isUnpinned: Bool { item.pin == nil }
@@ -181,9 +224,16 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
       return
     }
 
-    recognizedText = await Task.detached(priority: .utility) {
+    let newRecognizedText = await Task.detached(priority: .utility) {
       Self.recognizeText(in: imageData)
     }.value
+
+    let changed = newRecognizedText != recognizedText
+    recognizedText = newRecognizedText
+
+    if changed {
+      NotificationCenter.default.post(name: .historyItemRecognizedTextDidChange, object: self)
+    }
   }
 
   private static func recognizeText(in imageData: Data) -> String? {
@@ -221,7 +271,7 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   }
 
   func highlight(_ query: String, _ ranges: [Range<String.Index>]) {
-    guard !query.isEmpty, !title.isEmpty else {
+    guard !query.isEmpty, !ranges.isEmpty, !title.isEmpty else {
       attributedTitle = nil
       return
     }

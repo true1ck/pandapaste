@@ -190,10 +190,9 @@ class SlideoutController {
             }
           }
           context.duration = Self.animationDuration
-          window.animator().setFrame(
-            NSRect(origin: newOrigin, size: newSize),
-            display: true
-          )
+          let frame = NSRect(origin: newOrigin, size: newSize)
+          let constrainedFrame = (window as? FloatingPanel<ContentView>)?.constrainToVisibleScreen(frame) ?? frame
+          window.animator().setFrame(constrainedFrame, display: true)
         }
       }
     } completion: {
