@@ -69,7 +69,7 @@ enum PopupPosition: String, CaseIterable, Identifiable, CustomStringConvertible,
 
   private func cursorOrigin(size: NSSize) -> NSPoint {
     let point = NSEvent.mouseLocation
-    guard let visibleFrame = NSScreen.forPopup?.visibleFrame else {
+    guard let visibleFrame = NSScreen.containing(point: point)?.visibleFrame ?? NSScreen.forPopup?.visibleFrame else {
       return NSPoint(x: point.x, y: point.y - size.height)
     }
 

@@ -124,7 +124,7 @@ enum HistoryInsightsBuilder {
 @Observable
 class History: ItemsContainer { // swiftlint:disable:this type_body_length
   static let shared = History()
-  let logger = Logger(label: "org.p0deje.Maccy")
+  let logger = Logger(label: "com.true1ck.PandaPaste")
 
   var items: [HistoryItemDecorator] = []
   var pasteStack: PasteStack?

@@ -10,4 +10,8 @@ extension NSScreen {
       return NSScreen.screens[desiredScreen - 1]
     }
   }
+
+  static func containing(point: NSPoint) -> NSScreen? {
+    NSScreen.screens.first { $0.frame.contains(point) }
+  }
 }

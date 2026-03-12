@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct MaccyApp: App {
+struct PandaPasteApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
   // It's impossible to create sceneless application,

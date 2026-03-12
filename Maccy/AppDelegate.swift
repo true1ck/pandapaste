@@ -94,7 +94,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     panel = FloatingPanel(
       contentRect: NSRect(origin: .zero, size: Defaults[.windowSize]),
-      identifier: Bundle.main.bundleIdentifier ?? "org.p0deje.Maccy",
+      identifier: Bundle.main.bundleIdentifier ?? "com.true1ck.PandaPaste",
       statusBarButton: statusItem.button,
       onClose: { AppState.shared.popup.reset() }
     ) {
@@ -129,7 +129,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
       Defaults[.migrations]["2024-07-01-version-2"] = true
     }
 
-    // The following defaults are not used in Maccy 2.x
+    // The following defaults are not used in PandaPaste 2.x
     // and should be removed in 3.x.
     // - LaunchAtLogin__hasMigrated
     // - avoidTakingFocus
@@ -154,7 +154,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
       }
     }
 
-    panel.toggle(height: AppState.shared.popup.height, at: .statusItem)
+    panel.toggle(height: AppState.shared.popup.height, at: Defaults[.popupPosition])
   }
 
   private func synchronizeMenuIconText() {

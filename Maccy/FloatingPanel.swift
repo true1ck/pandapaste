@@ -102,7 +102,10 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
   }
 
   func constrainToVisibleScreen(_ proposedFrame: NSRect) -> NSRect {
-    let visibleFrame = screen?.visibleFrame ?? NSScreen.forPopup?.visibleFrame
+    let anchorPoint = NSPoint(x: proposedFrame.midX, y: proposedFrame.midY)
+    let visibleFrame = NSScreen.containing(point: anchorPoint)?.visibleFrame
+      ?? screen?.visibleFrame
+      ?? NSScreen.forPopup?.visibleFrame
     guard let visibleFrame else {
       return proposedFrame
     }
