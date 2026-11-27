@@ -1,5 +1,5 @@
 import XCTest
-@testable import Maccy
+@testable import PandaPaste
 
 @MainActor
 final class HistoryInsightsTests: XCTestCase {
