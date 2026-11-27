@@ -292,6 +292,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
       Storage.shared.context.delete(existingHistoryItem)
       removedItemIndex = all.firstIndex(where: { $0.item == existingHistoryItem })
       if let removedItemIndex {
+        all[removedItemIndex].cancelTextRecognition()
         all.remove(at: removedItemIndex)
       }
     } else {

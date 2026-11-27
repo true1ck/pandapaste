@@ -154,6 +154,17 @@ class HistoryItem {
     return data
   }
 
+  // Same answer as `imageData != nil` without building an image or reading a file.
+  var hasImageData: Bool {
+    if contentData([.tiff, .png, .jpeg, .heic]) != nil {
+      return true
+    }
+    guard universalClipboardImage, let url = fileURLs.first else {
+      return false
+    }
+    return FileManager.default.fileExists(atPath: url.path)
+  }
+
   var image: NSImage? {
     guard let data = imageData else {
       return nil

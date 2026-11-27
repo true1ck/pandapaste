@@ -1,10 +1,8 @@
 import AppKit.NSWorkspace
 import Defaults
 import Foundation
-import ImageIO
 import Observation
 import Sauce
-import Vision
 
 extension Notification.Name {
   static let historyItemRecognizedTextDidChange = Notification.Name("historyItemRecognizedTextDidChange")
@@ -45,7 +43,7 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
     return url.deletingPathExtension().lastPathComponent
   }
 
-  var hasImage: Bool { item.image != nil }
+  var hasImage: Bool { item.hasImageData }
 
   var previewImageGenerationTask: Task<(), Error>?
   var recognizedTextGenerationTask: Task<(), Error>?
@@ -66,7 +64,7 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   var searchTypeIdentifiers: Set<String> {
     var identifiers = Set<String>()
 
-    if item.imageData != nil {
+    if item.hasImageData {
       identifiers.insert("image")
     }
     if !item.fileURLs.isEmpty {
@@ -150,7 +148,7 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
 
   @MainActor
   func ensureThumbnailImage() {
-    guard item.image != nil else {
+    guard hasImage else {
       return
     }
     guard thumbnailImage == nil else {
@@ -166,7 +164,7 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
 
   @MainActor
   func ensurePreviewImage() {
-    guard item.image != nil else {
+    guard hasImage else {
       return
     }
     guard previewImage == nil else {
@@ -182,7 +180,7 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
 
   @MainActor
   func ensureRecognizedText() {
-    guard item.imageData != nil else {
+    guard hasImage else {
       return
     }
     guard recognizedText == nil else {
@@ -191,11 +189,20 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
     guard recognizedTextGenerationTask == nil else {
       return
     }
-    recognizedTextGenerationTask = Task { [weak self] in
-      await self?.generateRecognizedText()
-      await MainActor.run {
-        self?.recognizedTextGenerationTask = nil
+    let id = id
+    // Nothing here keeps the decorator alive while it waits its turn, so a deleted item is freed.
+    recognizedTextGenerationTask = Task { @MainActor [weak self] in
+      guard !Task.isCancelled else {
+        return
       }
+      let text = await TextRecognizer.shared.text(for: id) { [weak self] in
+        self?.imageDataForTextRecognition
+      }
+      guard !Task.isCancelled else {
+        return
+      }
+      self?.recognizedTextGenerationTask = nil
+      self?.apply(recognizedText: text)
     }
   }
 
@@ -215,6 +222,7 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
       return recognizedText
     }
     ensureRecognizedText()
+    TextRecognizer.shared.prioritize(id)
     _ = await recognizedTextGenerationTask?.result
     return recognizedText
   }
@@ -223,12 +231,19 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   func cleanupImages() {
     thumbnailImageGenerationTask?.cancel()
     previewImageGenerationTask?.cancel()
-    recognizedTextGenerationTask?.cancel()
+    cancelTextRecognition()
     thumbnailImage?.recache()
     previewImage?.recache()
     thumbnailImage = nil
     previewImage = nil
     recognizedText = nil
+  }
+
+  @MainActor
+  func cancelTextRecognition() {
+    recognizedTextGenerationTask?.cancel()
+    recognizedTextGenerationTask = nil
+    TextRecognizer.shared.cancel(id)
   }
 
   @MainActor
@@ -247,50 +262,23 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
     previewImage = image.resized(to: HistoryItemDecorator.previewImageSize)
   }
 
+  // Asked for when the item's turn comes, which may be after it was deleted.
   @MainActor
-  private func generateRecognizedText() async {
-    guard let imageData = item.imageData else {
-      return
+  private var imageDataForTextRecognition: Data? {
+    guard !item.isDeleted, item.modelContext != nil else {
+      return nil
     }
+    return item.imageData
+  }
 
-    let newRecognizedText = await Task.detached(priority: .utility) {
-      Self.recognizeText(in: imageData)
-    }.value
-
+  @MainActor
+  private func apply(recognizedText newRecognizedText: String?) {
     let changed = newRecognizedText != recognizedText
     recognizedText = newRecognizedText
 
     if changed {
       NotificationCenter.default.post(name: .historyItemRecognizedTextDidChange, object: self)
     }
-  }
-
-  private static func recognizeText(in imageData: Data) -> String? {
-    guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
-          let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-      return nil
-    }
-
-    let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
-    request.usesLanguageCorrection = true
-
-    do {
-      try VNImageRequestHandler(cgImage: cgImage).perform([request])
-    } catch {
-      return nil
-    }
-
-    guard let observations = request.results else {
-      return nil
-    }
-
-    let text = observations
-      .compactMap { $0.topCandidates(1).first?.string }
-      .joined(separator: "\n")
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-
-    return text.isEmpty ? nil : text
   }
 
   @MainActor
@@ -344,8 +332,11 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   private func synchronizeItemPin() {
     _ = withObservationTracking {
       item.pin
-    } onChange: {
+    } onChange: { [weak self] in
       DispatchQueue.main.async {
+        guard let self else {
+          return
+        }
         if let pin = self.item.pin {
           self.shortcuts = KeyShortcut.create(character: pin)
         }
@@ -357,8 +348,11 @@ class HistoryItemDecorator: Identifiable, Hashable, HasVisibility {
   private func synchronizeItemTitle() {
     _ = withObservationTracking {
       item.title
-    } onChange: {
+    } onChange: { [weak self] in
       DispatchQueue.main.async {
+        guard let self else {
+          return
+        }
         self.title = self.item.title
         self.synchronizeItemTitle()
       }
