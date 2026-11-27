@@ -4,7 +4,7 @@
       <img width="128px" src="./logo.png" alt="PandaPaste logo" />
     </td>
     <td>
-      <a href="https://github.com/true1ck/pandapaste/releases/download/v3.0.1/PandaPaste-3.0.1.zip">
+      <a href="https://github.com/true1ck/pandapaste/releases/download/v3.0.2/PandaPaste-3.0.2.zip">
         <img alt="Download PandaPaste" src="https://img.shields.io/badge/Download-PandaPaste%20for%20macOS-2ea44f?style=for-the-badge" />
       </a>
     </td>
